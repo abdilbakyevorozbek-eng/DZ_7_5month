@@ -5,15 +5,15 @@ from decimal import Decimal, InvalidOperation
 from django.core.cache import cache
 from django.db.models import Prefetch
 from django.http import JsonResponse
-from rest_framework import filters, serializers, status, viewsets
+from rest_framework import filters, serializers, status, viewsets,permissions
 from rest_framework.response import Response
 from rest_framework.exceptions import ValidationError
 from rest_framework.views import APIView
 from drf_spectacular.types import OpenApiTypes
-from drf_spectacular.utils import OpenApiParameter, extend_schema, inline_serializer
+from drf_spectacular.utils import OpenApiParameter, extend_schema, inline_serializer,extend_schema_view
 
-from .models import Game, Platform
-from .serializers import GameSerializer
+from .models import Game, Platform,GameNote
+from .serializers import GameSerializer, GameNoteSerializer
 
 logger = logging.getLogger(__name__)
 CACHE_TTL = 60
@@ -150,3 +150,71 @@ class DeveloperGameViewSet(viewsets.ReadOnlyModelViewSet):
 
     def list(self, request, *args, **kwargs):
         return cached_response(request, lambda: super(DeveloperGameViewSet, self).list(request, *args, **kwargs))
+        
+
+class IsNoteOwner(permissions.BasePermission):
+    """Разрешает доступ только владельцу заметки."""
+
+    def has_object_permission(self, request, view, obj):
+        return obj.user == request.user
+
+
+@extend_schema_view(
+    list=extend_schema(
+        summary="Список своих заметок",
+        description="Возвращает только заметки текущего авторизованного пользователя. Поддерживает фильтрацию по ID игры.",
+        parameters=[
+            OpenApiParameter(
+                name="game",
+                type=OpenApiTypes.INT,
+                location=OpenApiParameter.QUERY,
+                required=False,
+                description="Фильтр заметок по ID игры.",
+            ),
+        ],
+        tags=["Заметки"],
+    ),
+    retrieve=extend_schema(
+        summary="Получить свою заметку",
+        description="Возвращает заметку по ID, если она принадлежит текущему пользователю.",
+        tags=["Заметки"],
+    ),
+    create=extend_schema(
+        summary="Создать заметку к игре",
+        description="Создаёт личную заметку к выбранной игре от имени авторизованного пользователя.",
+        tags=["Заметки"],
+    ),
+    update=extend_schema(
+        summary="Полностью обновить свою заметку",
+        description="Обновляет игру и текст заметки текущего пользователя.",
+        tags=["Заметки"],
+    ),
+    partial_update=extend_schema(
+        summary="Частично обновить свою заметку",
+        description="Частично изменяет заметку текущего пользователя.",
+        tags=["Заметки"],
+    ),
+    destroy=extend_schema(
+        summary="Удалить свою заметку",
+        description="Удаляет заметку текущего пользователя.",
+        tags=["Заметки"],
+    ),
+)
+class GameNoteViewSet(viewsets.ModelViewSet):
+    serializer_class = GameNoteSerializer
+    permission_classes = [permissions.IsAuthenticated, IsNoteOwner]
+
+    def get_queryset(self):
+        if getattr(self, "swagger_fake_view", False) or not self.request.user.is_authenticated:
+            return GameNote.objects.none()
+
+        queryset = GameNote.objects.select_related("game", "user").filter(
+            user=self.request.user
+        )
+        game_id = self.request.query_params.get("game")
+        if game_id:
+            queryset = queryset.filter(game_id=game_id)
+        return queryset
+
+    def perform_create(self, serializer):
+        serializer.save(user=self.request.user)

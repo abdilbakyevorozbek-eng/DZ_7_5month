@@ -1,6 +1,6 @@
 from rest_framework import serializers
 
-from .models import Game, Developer, Platform
+from .models import Game, Developer, Platform, GameNote
 
 class DeveloperSerializer(serializers.ModelSerializer):
 
@@ -70,3 +70,11 @@ class GameSerializer(serializers.ModelSerializer):
             "id",
             "created_at",
         ]
+
+class GameNoteSerializer(serializers.ModelSerializer):
+    user = serializers.StringRelatedField(read_only=True)
+
+    class Meta:
+        model = GameNote
+        fields = ["id", "user", "game", "text", "created_at", "updated_at"]
+        read_only_fields = ["id", "user", "created_at", "updated_at"]

@@ -1,7 +1,7 @@
 from django.contrib import admin
 from django.db.models import Count
 
-from .models import Developer, Game, Platform
+from .models import Developer, Game, Platform, GameNote
 
 
 @admin.register(Game)
@@ -61,3 +61,5 @@ class PlatformAdmin(admin.ModelAdmin):
 admin.site.site_header = "Каталог видеоигр"
 admin.site.site_title = "Администрирование каталога"
 admin.site.index_title = "Управление каталогом"
+
+admin.site.register(GameNote)

@@ -1,3 +1,4 @@
+from django.conf import settings
 from django.db import models
 from django.core.validators import MinValueValidator, MaxValueValidator
 
@@ -93,3 +94,28 @@ class Game(models.Model):
         ]
     def __str__(self):
         return self.title
+
+class GameNote(models.Model):
+    user = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.CASCADE,
+        related_name="game_notes",
+        verbose_name="Пользователь",
+    )
+    game = models.ForeignKey(
+        "Game",
+        on_delete=models.CASCADE,
+        related_name="notes",
+        verbose_name="Игра",
+    )
+    text = models.TextField(verbose_name="Текст заметки")
+    created_at = models.DateTimeField(auto_now_add=True, verbose_name="Создано")
+    updated_at = models.DateTimeField(auto_now=True, verbose_name="Обновлено")
+
+    class Meta:
+        ordering = ["-updated_at", "-id"]
+        verbose_name = "Заметка к игре"
+        verbose_name_plural = "Заметки к играм"
+
+    def __str__(self):
+        return f"Заметка #{self.pk} ({self.user}) -> {self.game}"
